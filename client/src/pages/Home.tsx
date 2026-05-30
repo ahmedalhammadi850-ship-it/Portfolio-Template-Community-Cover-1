@@ -1,408 +1,475 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import type { Project } from "@shared/schema";
 
-const EN = {
-  nav: {
-    home: "Home", about: "About", projects: "Projects", contact: "Contact", admin: "Admin",
+const T = {
+  en: {
+    nav: { about: "About", projects: "Projects", services: "Services", contact: "Contact", admin: "Admin" },
+    hero: {
+      tag: "Web Developer & Designer",
+      h1a: "Making Complex",
+      h1b: "Digital Products",
+      sub: "Agency provides a full service range including technical skills, design, business understanding and aesthetics.",
+      cta1: "View My Work", cta2: "Get In Touch",
+    },
+    stats: [
+      { value: "5+", label: "Years of\nExperience" },
+      { value: "73+", label: "Projects\nDone" },
+      { value: "100%", label: "Client\nSatisfaction" },
+      { value: "50+", label: "Happy\nClients" },
+    ],
+    services: {
+      label: "What I Offer",
+      title: "Full Service\nRange",
+      items: [
+        { n: "01", title: "Full-Stack Development", desc: "End-to-end web application development with modern frameworks and databases." },
+        { n: "02", title: "UI/UX Design", desc: "Crafting intuitive, beautiful interfaces that users love to interact with." },
+        { n: "03", title: "API & Backend Systems", desc: "Robust, scalable APIs and backend architecture built for performance." },
+        { n: "04", title: "Database Architecture", desc: "Optimized MySQL & PostgreSQL database design and management." },
+      ],
+    },
+    skills: {
+      label: "My Skills",
+      title: "Tech Stack I\nWork With",
+    },
+    projects: {
+      label: "Latest Work",
+      title: "Making Your Projects\nLook Awesome",
+      sub: "A showcase of real-world projects built with modern technologies.",
+      view: "View Project",
+    },
+    contact: {
+      label: "Get In Touch",
+      title: "Let's Work\nTogether",
+      sub: "Have a project in mind? I'd love to hear about it. Send me a message and let's get started.",
+      name: "Your name", email: "Email address", message: "Tell me about your project...",
+      send: "Send Message", sending: "Sending...",
+    },
+    footer: { copy: "All rights reserved." },
   },
-  hero: {
-    greeting: "Hello, I'm",
-    name: "Ahmed Al-Hammadi",
-    role: "Web Developer & Designer",
-    sub: "Building modern, fast, and beautiful web experiences with clean code and thoughtful design.",
-    cta1: "View Projects", cta2: "Contact Me",
+  ar: {
+    nav: { about: "عني", projects: "المشاريع", services: "الخدمات", contact: "اتصل بي", admin: "الإدارة" },
+    hero: {
+      tag: "مطور ومصمم ويب",
+      h1a: "نبني منتجات",
+      h1b: "رقمية معقدة",
+      sub: "أقدم خدمة متكاملة تشمل المهارات التقنية والتصميم وفهم الأعمال والجماليات.",
+      cta1: "عرض أعمالي", cta2: "تواصل معي",
+    },
+    stats: [
+      { value: "+5", label: "سنوات\nخبرة" },
+      { value: "+73", label: "مشروع\nمنجز" },
+      { value: "100%", label: "رضا\nالعملاء" },
+      { value: "+50", label: "عميل\nسعيد" },
+    ],
+    services: {
+      label: "ما أقدمه",
+      title: "خدمات\nمتكاملة",
+      items: [
+        { n: "01", title: "تطوير متكامل", desc: "تطوير تطبيقات ويب متكاملة باستخدام أحدث الأطر والقواعد." },
+        { n: "02", title: "تصميم واجهات", desc: "تصميم واجهات جميلة وبديهية يحبها المستخدمون." },
+        { n: "03", title: "أنظمة API والخادم", desc: "واجهات برمجية قابلة للتوسع مبنية للأداء العالي." },
+        { n: "04", title: "هندسة قواعد البيانات", desc: "تصميم وإدارة قواعد بيانات MySQL وPostgreSQL محسّنة." },
+      ],
+    },
+    skills: {
+      label: "مهاراتي",
+      title: "التقنيات التي\nأعمل بها",
+    },
+    projects: {
+      label: "أحدث الأعمال",
+      title: "نجعل مشاريعك\nتبدو رائعة",
+      sub: "عرض لمشاريع حقيقية مبنية بتقنيات حديثة.",
+      view: "عرض المشروع",
+    },
+    contact: {
+      label: "تواصل معي",
+      title: "لنعمل\nمعاً",
+      sub: "هل لديك مشروع في ذهنك؟ أحب سماعه. أرسل لي رسالة ولنبدأ.",
+      name: "اسمك", email: "البريد الإلكتروني", message: "أخبرني عن مشروعك...",
+      send: "إرسال الرسالة", sending: "جارٍ الإرسال...",
+    },
+    footer: { copy: "جميع الحقوق محفوظة." },
   },
-  about: {
-    title: "About Me",
-    body: "I'm a passionate web developer and designer with expertise in building full-stack applications. I specialize in React, Node.js, and database-driven solutions. I love turning complex ideas into elegant, user-friendly interfaces.",
-    skills: "Tech Stack",
-  },
-  projects: { title: "My Projects", sub: "A showcase of work built with modern technologies." },
-  contact: {
-    title: "Get In Touch",
-    sub: "Have a project in mind? Let's work together.",
-    name: "Your Name", email: "Your Email", message: "Your Message",
-    send: "Send Message", sending: "Sending...", sent: "Message Sent!",
-    errorName: "Name is required", errorEmail: "Valid email is required", errorMsg: "Message is required",
-  },
-  footer: { rights: "All rights reserved." },
 };
 
-const AR = {
-  nav: {
-    home: "الرئيسية", about: "عني", projects: "المشاريع", contact: "اتصل بي", admin: "الإدارة",
-  },
-  hero: {
-    greeting: "مرحباً، أنا",
-    name: "أحمد الحمادي",
-    role: "مطور ومصمم ويب",
-    sub: "أبني تجارب ويب حديثة وسريعة وجميلة بكود نظيف وتصميم مدروس.",
-    cta1: "عرض المشاريع", cta2: "تواصل معي",
-  },
-  about: {
-    title: "عني",
-    body: "أنا مطور ويب ومصمم شغوف بخبرة في بناء تطبيقات متكاملة. أتخصص في React وNode.js والحلول المبنية على قواعد البيانات. أحب تحويل الأفكار المعقدة إلى واجهات أنيقة وسهلة الاستخدام.",
-    skills: "التقنيات المستخدمة",
-  },
-  projects: { title: "مشاريعي", sub: "عرض للأعمال المبنية بتقنيات حديثة." },
-  contact: {
-    title: "تواصل معي",
-    sub: "هل لديك مشروع في ذهنك؟ لنعمل معاً.",
-    name: "اسمك", email: "بريدك الإلكتروني", message: "رسالتك",
-    send: "إرسال الرسالة", sending: "جارٍ الإرسال...", sent: "تم الإرسال!",
-    errorName: "الاسم مطلوب", errorEmail: "البريد الإلكتروني غير صحيح", errorMsg: "الرسالة مطلوبة",
-  },
-  footer: { rights: "جميع الحقوق محفوظة." },
-};
+const SKILLS = ["React", "TypeScript", "Node.js", "Express", "MySQL", "PostgreSQL", "Tailwind CSS", "REST APIs", "Git", "Figma", "Next.js", "MongoDB"];
 
-const SKILLS = [
-  "React", "TypeScript", "Node.js", "Express", "MySQL",
-  "PostgreSQL", "Tailwind CSS", "REST APIs", "Git", "Figma",
+const PROJECT_COLORS = [
+  "bg-[#7C3AED]", "bg-[#F97316]", "bg-[#1C1A18]", "bg-[#F59E0B]",
 ];
 
-const NAV_LINKS = [
-  { id: "home", href: "#hero" },
-  { id: "about", href: "#about" },
-  { id: "projects", href: "#projects" },
-  { id: "contact", href: "#contact" },
-];
+function scrollTo(id: string) {
+  document.querySelector(id)?.scrollIntoView({ behavior: "smooth" });
+}
 
 export default function Home() {
   const [lang, setLang] = useState<"en" | "ar">("en");
-  const t = lang === "en" ? EN : AR;
+  const t = T[lang];
   const isAr = lang === "ar";
   const { toast } = useToast();
 
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [sent, setSent] = useState(false);
 
-  const { data: projects = [], isLoading: loadingProjects } = useQuery<Project[]>({
-    queryKey: ["/api/projects"],
-  });
+  const { data: projects = [], isLoading } = useQuery<Project[]>({ queryKey: ["/api/projects"] });
 
-  const contactMutation = useMutation({
-    mutationFn: (data: { name: string; email: string; message: string }) =>
-      apiRequest("POST", "/api/contacts", data),
+  const contactMut = useMutation({
+    mutationFn: (d: typeof form) => apiRequest("POST", "/api/contacts", d),
     onSuccess: () => {
-      setSubmitted(true);
+      setSent(true);
       setForm({ name: "", email: "", message: "" });
-      toast({ title: t.contact.sent, description: isAr ? "شكراً لتواصلك!" : "Thanks for reaching out!" });
+      toast({ title: isAr ? "تم الإرسال!" : "Message sent!", description: isAr ? "سأتواصل معك قريباً" : "I'll get back to you soon." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to send message. Please try again.", variant: "destructive" });
-    },
+    onError: () => toast({ title: "Error", description: "Please try again.", variant: "destructive" }),
   });
 
-  function validateForm() {
-    const errs: Record<string, string> = {};
-    if (!form.name.trim()) errs.name = t.contact.errorName;
-    if (!form.email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) errs.email = t.contact.errorEmail;
-    if (!form.message.trim()) errs.message = t.contact.errorMsg;
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
+  function validate() {
+    const e: Record<string, string> = {};
+    if (!form.name.trim()) e.name = isAr ? "الاسم مطلوب" : "Name required";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = isAr ? "بريد غير صحيح" : "Valid email required";
+    if (!form.message.trim()) e.message = isAr ? "الرسالة مطلوبة" : "Message required";
+    setErrors(e);
+    return Object.keys(e).length === 0;
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!validateForm()) return;
-    contactMutation.mutate(form);
+    if (validate()) contactMut.mutate(form);
   }
 
-  function scrollTo(id: string) {
-    document.querySelector(id)?.scrollIntoView({ behavior: "smooth" });
-  }
+  const dir = isAr ? "rtl" : "ltr";
+  const fontFamily = isAr ? "'Cairo', sans-serif" : "'Plus Jakarta Sans', sans-serif";
 
   return (
-    <div
-      dir={isAr ? "rtl" : "ltr"}
-      className="min-h-screen bg-[#070711] text-white overflow-x-hidden"
-      style={{ fontFamily: isAr ? "'Cairo', sans-serif" : "'Oxanium', sans-serif" }}
-    >
-      {/* ── NAV ── */}
-      <nav className="fixed top-0 left-0 right-0 z-50 border-b border-[rgba(0,212,255,0.1)] bg-[rgba(7,7,17,0.85)] backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <span
-            data-testid="nav-logo"
-            className="gradient-text font-bold text-xl tracking-widest cursor-pointer"
-            onClick={() => scrollTo("#hero")}
-          >
-            AH<span className="text-[#00d4ff]">.</span>
-          </span>
+    <div dir={dir} className="min-h-screen bg-[#F2F0EB] text-[#1C1A18]" style={{ fontFamily }}>
 
-          <div className="hidden md:flex items-center gap-8">
-            {NAV_LINKS.map((l) => (
+      {/* ── NAV ── */}
+      <nav className="sticky top-0 z-50 bg-[#F2F0EB]/90 backdrop-blur-md border-b border-black/5">
+        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+          <button onClick={() => scrollTo("#hero")} className="font-extrabold text-xl tracking-tight text-[#1C1A18]">
+            Ahmed<span className="text-[#7C3AED]">.</span>
+          </button>
+
+          <div className="hidden md:flex items-center gap-7">
+            {(["about","services","projects","contact"] as const).map((k) => (
               <button
-                key={l.id}
-                data-testid={`nav-${l.id}`}
-                onClick={() => scrollTo(l.href)}
-                className="nav-link bg-transparent border-none cursor-pointer"
+                key={k}
+                data-testid={`nav-${k}`}
+                onClick={() => scrollTo(`#${k}`)}
+                className="text-sm font-600 text-[#1C1A18]/60 hover:text-[#1C1A18] transition-colors capitalize"
               >
-                {t.nav[l.id as keyof typeof t.nav]}
+                {t.nav[k]}
               </button>
             ))}
             <Link href="/admin">
-              <span data-testid="nav-admin" className="nav-link cursor-pointer text-[rgba(139,92,246,0.8)] hover:text-[#8b5cf6]">
+              <span data-testid="nav-admin" className="text-sm font-600 text-[#7C3AED]/70 hover:text-[#7C3AED] transition-colors cursor-pointer">
                 {t.nav.admin}
               </span>
             </Link>
           </div>
 
-          <button
-            data-testid="lang-toggle"
-            onClick={() => setLang(lang === "en" ? "ar" : "en")}
-            className="cyber-btn px-4 py-1.5 rounded-full text-sm font-semibold border border-[rgba(0,212,255,0.4)] text-[#00d4ff] hover:bg-[rgba(0,212,255,0.1)] transition-all"
-          >
-            {lang === "en" ? "عربي" : "English"}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              data-testid="lang-toggle"
+              onClick={() => setLang(lang === "en" ? "ar" : "en")}
+              className="pill pill-purple"
+            >
+              {lang === "en" ? "عربي" : "EN"}
+            </button>
+            <button onClick={() => scrollTo("#contact")} className="btn-primary !py-2 !px-5 !text-sm">
+              {isAr ? "تواصل" : "Hire Me"}
+            </button>
+          </div>
         </div>
       </nav>
 
       {/* ── HERO ── */}
-      <section
-        id="hero"
-        className="relative min-h-screen flex items-center justify-center hero-gradient grid-bg"
-      >
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-[rgba(0,212,255,0.04)] blur-3xl animate-pulse" />
-          <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-[rgba(139,92,246,0.05)] blur-3xl animate-pulse" style={{ animationDelay: "1s" }} />
-        </div>
+      <section id="hero" className="max-w-6xl mx-auto px-6 pt-16 pb-20">
+        <div className="grid md:grid-cols-2 gap-12 items-center">
+          {/* Left */}
+          <div className={isAr ? "order-2" : ""}>
+            <div className="pill pill-purple mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#7C3AED]" />
+              {t.hero.tag}
+            </div>
 
-        <div className="relative max-w-6xl mx-auto px-6 py-32 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-[rgba(0,212,255,0.3)] bg-[rgba(0,212,255,0.06)] text-[#00d4ff] text-sm mb-8 font-mono">
-            <span className="w-2 h-2 rounded-full bg-[#00d4ff] animate-pulse" />
-            {isAr ? "متاح للعمل" : "Available for work"}
-          </div>
+            <h1 data-testid="hero-name" className="font-extrabold text-[#1C1A18] leading-[1.08] tracking-tight mb-6" style={{ fontSize: "clamp(2.5rem, 6vw, 4rem)" }}>
+              {t.hero.h1a}<br />
+              <span className="text-[#7C3AED]">{t.hero.h1b}</span>
+            </h1>
 
-          <p className="text-[rgba(255,255,255,0.55)] text-lg mb-3 tracking-widest uppercase font-light">
-            {t.hero.greeting}
-          </p>
-
-          <h1 data-testid="hero-name" className="text-5xl md:text-7xl font-extrabold mb-2 glow-text text-[#00d4ff] tracking-tight leading-tight">
-            {lang === "en" ? "Ahmed" : "أحمد"}
-          </h1>
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 text-white tracking-tight">
-            {lang === "en" ? "Al-Hammadi" : "الحمادي"}
-          </h1>
-
-          <div className="flex items-center justify-center gap-3 mb-6">
-            <div className="h-px w-12 bg-gradient-to-r from-transparent to-[#00d4ff]" />
-            <p data-testid="hero-role" className="gradient-text text-xl md:text-2xl font-semibold">
-              {t.hero.role}
+            <p className="text-[#1C1A18]/55 text-base leading-relaxed mb-8 max-w-sm">
+              {t.hero.sub}
             </p>
-            <div className="h-px w-12 bg-gradient-to-l from-transparent to-[#00d4ff]" />
-          </div>
 
-          <p className="text-[rgba(255,255,255,0.5)] text-base md:text-lg max-w-xl mx-auto mb-10 leading-relaxed">
-            {t.hero.sub}
-          </p>
+            <div className="flex flex-wrap gap-3 mb-10">
+              <button data-testid="hero-cta-projects" onClick={() => scrollTo("#projects")} className="btn-primary">
+                {t.hero.cta1} <span>→</span>
+              </button>
+              <button data-testid="hero-cta-contact" onClick={() => scrollTo("#contact")} className="btn-outline">
+                {t.hero.cta2}
+              </button>
+            </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
-            <button
-              data-testid="hero-cta-projects"
-              onClick={() => scrollTo("#projects")}
-              className="cyber-btn px-8 py-3 rounded-lg font-semibold bg-[#00d4ff] text-[#070711] hover:bg-[rgba(0,212,255,0.85)] transition-all glow-border"
-            >
-              {t.hero.cta1}
-            </button>
-            <button
-              data-testid="hero-cta-contact"
-              onClick={() => scrollTo("#contact")}
-              className="cyber-btn px-8 py-3 rounded-lg font-semibold border border-[rgba(0,212,255,0.4)] text-[#00d4ff] hover:bg-[rgba(0,212,255,0.08)] transition-all"
-            >
-              {t.hero.cta2}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-center gap-6 text-sm text-[rgba(255,255,255,0.4)] font-mono">
-            <a href="mailto:devahmedabduallah@gmail.com" data-testid="hero-email" className="hover:text-[#00d4ff] transition-colors flex items-center gap-2">
-              <span className="text-[#00d4ff]">✉</span> devahmedabduallah@gmail.com
-            </a>
-            <span className="hidden md:block text-[rgba(255,255,255,0.15)]">|</span>
-            <a href="tel:770722520" data-testid="hero-phone" className="hover:text-[#00d4ff] transition-colors flex items-center gap-2">
-              <span className="text-[#00d4ff]">☎</span> 770722520
-            </a>
-          </div>
-        </div>
-
-        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce">
-          <div className="w-px h-10 bg-gradient-to-b from-transparent to-[#00d4ff]" />
-          <div className="w-1.5 h-1.5 rounded-full bg-[#00d4ff]" />
-        </div>
-      </section>
-
-      <div className="section-divider" />
-
-      {/* ── ABOUT ── */}
-      <section id="about" className="py-24 max-w-6xl mx-auto px-6">
-        <div className="grid md:grid-cols-2 gap-16 items-center">
-          <div>
-            <p className="text-[#00d4ff] text-sm font-mono uppercase tracking-widest mb-3">// about_me</p>
-            <h2 data-testid="about-title" className="section-title mb-6">{t.about.title}</h2>
-            <p className="text-[rgba(255,255,255,0.6)] leading-relaxed text-lg mb-6">{t.about.body}</p>
-            <div className="flex flex-wrap gap-2 text-sm text-[rgba(255,255,255,0.5)] font-mono">
-              <span>📧 devahmedabduallah@gmail.com</span>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#1C1A18]/50 font-medium">
+              <a href="mailto:devahmedabduallah@gmail.com" data-testid="hero-email" className="hover:text-[#7C3AED] transition-colors flex items-center gap-1.5">
+                <span>✉</span> devahmedabduallah@gmail.com
+              </a>
+              <a href="tel:770722520" data-testid="hero-phone" className="hover:text-[#7C3AED] transition-colors flex items-center gap-1.5">
+                <span>☎</span> 770722520
+              </a>
             </div>
           </div>
 
+          {/* Right — Avatar + floating chips */}
+          <div className={`flex justify-center relative ${isAr ? "order-1" : ""}`}>
+            <div className="avatar-blob animate-float">
+              <span style={{ fontSize: "4.5rem" }}>👨‍💻</span>
+            </div>
+            {/* floating tags */}
+            <div className="absolute top-4 right-4 agency-card shadow-lg px-4 py-2.5 animate-float-delay">
+              <p className="text-xs font-bold text-[#7C3AED]">React / Node.js</p>
+            </div>
+            <div className="absolute bottom-8 left-2 agency-card shadow-lg px-4 py-2.5 animate-float">
+              <p className="text-xs font-bold text-[#F97316]">Full Stack Dev ✓</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Stats Row */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-16">
+          {t.stats.map((s) => (
+            <div key={s.value} className="stat-card shadow-sm text-center py-6">
+              <p className="text-3xl md:text-4xl font-extrabold text-[#7C3AED] mb-1">{s.value}</p>
+              <p className="text-xs text-[#1C1A18]/50 font-semibold whitespace-pre-line leading-snug">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── SERVICES ── */}
+      <section id="services" className="bg-[#1C1A18] rounded-[2rem] mx-4 md:mx-8 py-20 px-6 md:px-16 mb-6">
+        <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-16 items-start">
           <div>
-            <p className="text-[#8b5cf6] text-sm font-mono uppercase tracking-widest mb-4">// {t.about.skills}</p>
-            <div className="grid grid-cols-2 gap-3">
-              {SKILLS.map((skill) => (
-                <div
-                  key={skill}
-                  data-testid={`skill-${skill}`}
-                  className="cyber-card rounded-lg px-4 py-3 flex items-center gap-3 group cursor-default"
-                >
-                  <span className="w-2 h-2 rounded-full bg-[#00d4ff] group-hover:shadow-[0_0_8px_#00d4ff] transition-shadow" />
-                  <span className="font-medium text-sm">{skill}</span>
+            <p className="text-[#7C3AED] text-xs font-bold uppercase tracking-widest mb-4">{t.services.label}</p>
+            <h2 className="text-[#F2F0EB] font-extrabold leading-tight whitespace-pre-line tracking-tight mb-6" style={{ fontSize: "clamp(2rem, 4.5vw, 3rem)" }}>
+              {t.services.title}
+            </h2>
+            <p className="text-[#F2F0EB]/45 text-sm leading-relaxed">
+              {t.hero.sub}
+            </p>
+          </div>
+
+          <div>
+            {t.services.items.map((item, i) => (
+              <div key={i} className="service-item border-[rgba(242,240,235,0.1)]">
+                <div className="w-8 h-8 rounded-full bg-[rgba(124,58,237,0.15)] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <span className="text-[#7C3AED] font-bold text-xs">{item.n}</span>
                 </div>
-              ))}
-            </div>
+                <div>
+                  <h3 className="font-bold text-[#F2F0EB] text-base mb-0.5">{item.title}</h3>
+                  <p className="text-[#F2F0EB]/45 text-sm leading-relaxed">{item.desc}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <div className="section-divider" />
+      {/* ── SKILLS ── */}
+      <section id="about" className="max-w-6xl mx-auto px-6 py-20">
+        <div className="text-center mb-12">
+          <p className="section-label mb-3">{t.skills.label}</p>
+          <h2 className="section-heading whitespace-pre-line">{t.skills.title}</h2>
+        </div>
+        <div className="flex flex-wrap justify-center gap-3">
+          {SKILLS.map((skill) => (
+            <span key={skill} data-testid={`skill-${skill}`} className="tech-chip py-2.5 px-5 text-sm font-semibold hover:bg-white hover:shadow-md transition-all cursor-default rounded-xl">
+              {skill}
+            </span>
+          ))}
+        </div>
+      </section>
 
       {/* ── PROJECTS ── */}
-      <section id="projects" className="py-24 bg-[rgba(0,212,255,0.01)]">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="text-center mb-16">
-            <p className="text-[#00d4ff] text-sm font-mono uppercase tracking-widest mb-3">// my_projects</p>
-            <h2 data-testid="projects-title" className="section-title mb-4">{t.projects.title}</h2>
-            <p className="text-[rgba(255,255,255,0.45)] max-w-md mx-auto">{t.projects.sub}</p>
+      <section id="projects" className="max-w-6xl mx-auto px-6 pb-20">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div>
+            <p className="section-label mb-3">{t.projects.label}</p>
+            <h2 className="section-heading whitespace-pre-line">{t.projects.title}</h2>
           </div>
-
-          {loadingProjects ? (
-            <div className="grid md:grid-cols-2 gap-6">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="cyber-card rounded-xl p-6 h-52 animate-pulse bg-[rgba(255,255,255,0.02)]" />
-              ))}
-            </div>
-          ) : (
-            <div className="grid md:grid-cols-2 gap-6">
-              {projects.map((project) => (
-                <ProjectCard key={project.id} project={project} isAr={isAr} />
-              ))}
-            </div>
-          )}
+          <p className="text-[#1C1A18]/50 text-sm max-w-xs">{t.projects.sub}</p>
         </div>
+
+        {isLoading ? (
+          <div className="grid md:grid-cols-2 gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="agency-card h-56 animate-pulse bg-white/60" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 gap-5">
+            {projects.map((p, i) => (
+              <ProjectCard key={p.id} project={p} isAr={isAr} colorClass={PROJECT_COLORS[i % PROJECT_COLORS.length]} viewLabel={t.projects.view} />
+            ))}
+          </div>
+        )}
       </section>
 
-      <div className="section-divider" />
-
       {/* ── CONTACT ── */}
-      <section id="contact" className="py-24 max-w-6xl mx-auto px-6">
-        <div className="max-w-2xl mx-auto">
-          <div className="text-center mb-12">
-            <p className="text-[#00d4ff] text-sm font-mono uppercase tracking-widest mb-3">// contact</p>
-            <h2 data-testid="contact-title" className="section-title mb-4">{t.contact.title}</h2>
-            <p className="text-[rgba(255,255,255,0.45)]">{t.contact.sub}</p>
-          </div>
+      <section id="contact" className="mx-4 md:mx-8 mb-8">
+        <div className="bg-[#7C3AED] rounded-[2rem] px-6 md:px-16 py-20">
+          <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-16 items-start">
+            {/* Left */}
+            <div>
+              <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-4">{t.contact.label}</p>
+              <h2 className="text-white font-extrabold whitespace-pre-line leading-tight tracking-tight mb-6" style={{ fontSize: "clamp(2rem, 4.5vw, 3rem)" }}>
+                {t.contact.title}
+              </h2>
+              <p className="text-white/60 text-sm leading-relaxed mb-8">{t.contact.sub}</p>
 
-          {submitted ? (
-            <div className="cyber-card rounded-xl p-10 text-center glow-border">
-              <div className="text-5xl mb-4">✅</div>
-              <h3 className="text-xl font-bold text-[#00d4ff] mb-2">{t.contact.sent}</h3>
-              <p className="text-[rgba(255,255,255,0.5)]">{isAr ? "سأتواصل معك قريباً!" : "I'll get back to you soon!"}</p>
-              <button
-                onClick={() => setSubmitted(false)}
-                className="mt-6 text-sm text-[rgba(255,255,255,0.4)] hover:text-[#00d4ff] underline transition-colors"
-              >
-                {isAr ? "إرسال رسالة أخرى" : "Send another message"}
-              </button>
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-lg">✉</div>
+                  <div>
+                    <p className="text-white/50 text-xs font-semibold uppercase">Email</p>
+                    <p className="text-white font-semibold text-sm">devahmedabduallah@gmail.com</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-lg">☎</div>
+                  <div>
+                    <p className="text-white/50 text-xs font-semibold uppercase">Phone</p>
+                    <p className="text-white font-semibold text-sm">770722520</p>
+                  </div>
+                </div>
+              </div>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="cyber-card rounded-xl p-8 space-y-5">
-              <div>
-                <label className="block text-sm text-[rgba(255,255,255,0.6)] mb-2 font-mono">{t.contact.name}</label>
-                <input
-                  data-testid="input-name"
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder={t.contact.name}
-                  className="input-cyber w-full px-4 py-3 rounded-lg text-sm"
-                />
-                {errors.name && <p className="text-red-400 text-xs mt-1">{errors.name}</p>}
-              </div>
 
-              <div>
-                <label className="block text-sm text-[rgba(255,255,255,0.6)] mb-2 font-mono">{t.contact.email}</label>
-                <input
-                  data-testid="input-email"
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder={t.contact.email}
-                  className="input-cyber w-full px-4 py-3 rounded-lg text-sm"
-                />
-                {errors.email && <p className="text-red-400 text-xs mt-1">{errors.email}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm text-[rgba(255,255,255,0.6)] mb-2 font-mono">{t.contact.message}</label>
-                <textarea
-                  data-testid="input-message"
-                  rows={5}
-                  value={form.message}
-                  onChange={(e) => setForm({ ...form, message: e.target.value })}
-                  placeholder={t.contact.message}
-                  className="input-cyber w-full px-4 py-3 rounded-lg text-sm resize-none"
-                />
-                {errors.message && <p className="text-red-400 text-xs mt-1">{errors.message}</p>}
-              </div>
-
-              <button
-                data-testid="btn-send"
-                type="submit"
-                disabled={contactMutation.isPending}
-                className="cyber-btn w-full py-3.5 rounded-lg font-semibold bg-[#00d4ff] text-[#070711] hover:bg-[rgba(0,212,255,0.85)] disabled:opacity-60 disabled:cursor-not-allowed transition-all glow-border"
-              >
-                {contactMutation.isPending ? t.contact.sending : t.contact.send}
-              </button>
-            </form>
-          )}
+            {/* Right — Form */}
+            <div>
+              {sent ? (
+                <div className="bg-white rounded-2xl p-10 text-center">
+                  <div className="text-5xl mb-4">🎉</div>
+                  <h3 className="text-xl font-extrabold text-[#1C1A18] mb-2">{isAr ? "تم الإرسال!" : "Message Sent!"}</h3>
+                  <p className="text-[#1C1A18]/50 text-sm mb-5">{isAr ? "سأتواصل معك قريباً" : "I'll get back to you soon."}</p>
+                  <button onClick={() => setSent(false)} className="text-[#7C3AED] text-sm font-bold hover:underline">
+                    {isAr ? "إرسال رسالة أخرى" : "Send another"}
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div>
+                    <input
+                      data-testid="input-name"
+                      type="text"
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      placeholder={t.contact.name}
+                      className="input-field bg-white"
+                    />
+                    {errors.name && <p className="text-yellow-200 text-xs mt-1">{errors.name}</p>}
+                  </div>
+                  <div>
+                    <input
+                      data-testid="input-email"
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      placeholder={t.contact.email}
+                      className="input-field bg-white"
+                    />
+                    {errors.email && <p className="text-yellow-200 text-xs mt-1">{errors.email}</p>}
+                  </div>
+                  <div>
+                    <textarea
+                      data-testid="input-message"
+                      rows={4}
+                      value={form.message}
+                      onChange={(e) => setForm({ ...form, message: e.target.value })}
+                      placeholder={t.contact.message}
+                      className="input-field bg-white resize-none"
+                    />
+                    {errors.message && <p className="text-yellow-200 text-xs mt-1">{errors.message}</p>}
+                  </div>
+                  <button
+                    data-testid="btn-send"
+                    type="submit"
+                    disabled={contactMut.isPending}
+                    className="w-full py-4 rounded-2xl font-bold text-[#7C3AED] bg-white hover:bg-[#F2F0EB] disabled:opacity-60 transition-all text-sm"
+                  >
+                    {contactMut.isPending ? t.contact.sending : t.contact.send}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
         </div>
       </section>
 
       {/* ── FOOTER ── */}
-      <footer className="border-t border-[rgba(0,212,255,0.1)] py-8 text-center text-sm text-[rgba(255,255,255,0.3)]">
-        <p className="font-mono">
-          © 2024 <span className="text-[#00d4ff]">Ahmed Al-Hammadi</span> · {t.footer.rights}
+      <footer className="max-w-6xl mx-auto px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-[#1C1A18]/40">
+        <p className="font-extrabold text-[#1C1A18] text-lg">
+          Ahmed<span className="text-[#7C3AED]">.</span>
         </p>
+        <p>© 2024 Ahmed Al-Hammadi · {t.footer.copy}</p>
+        <div className="flex gap-4">
+          <Link href="/admin"><span className="hover:text-[#7C3AED] cursor-pointer transition-colors">{t.nav.admin}</span></Link>
+        </div>
       </footer>
     </div>
   );
 }
 
-function ProjectCard({ project, isAr }: { project: Project; isAr: boolean }) {
+function ProjectCard({
+  project, isAr, colorClass, viewLabel,
+}: {
+  project: Project; isAr: boolean; colorClass: string; viewLabel: string;
+}) {
   const title = isAr && project.titleAr ? project.titleAr : project.title;
   const description = isAr && project.descriptionAr ? project.descriptionAr : project.description;
+  const isLight = colorClass === "bg-[#F59E0B]";
 
   return (
     <div
       data-testid={`project-card-${project.id}`}
-      className="cyber-card rounded-xl p-6 flex flex-col gap-4"
+      className={`${colorClass} rounded-2xl p-7 flex flex-col justify-between min-h-[220px] group transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl`}
     >
-      <div className="flex items-start justify-between gap-4">
-        <h3 className="text-lg font-bold text-white leading-snug">{title}</h3>
-        <div className="flex gap-2 flex-shrink-0 mt-0.5">
+      <div>
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {(project.techStack || []).slice(0, 3).map((tech) => (
+            <span
+              key={tech}
+              className={`text-xs font-bold px-3 py-1 rounded-full ${isLight ? "bg-black/10 text-[#1C1A18]" : "bg-white/15 text-white"}`}
+            >
+              {tech}
+            </span>
+          ))}
+        </div>
+        <h3 className={`text-xl font-extrabold leading-snug mb-2 ${isLight ? "text-[#1C1A18]" : "text-white"}`}>
+          {title}
+        </h3>
+        <p className={`text-sm leading-relaxed line-clamp-2 ${isLight ? "text-[#1C1A18]/60" : "text-white/60"}`}>
+          {description}
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between mt-5">
+        <div className="flex gap-2">
           {project.githubUrl && (
             <a
               href={project.githubUrl}
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`project-github-${project.id}`}
-              className="text-[rgba(255,255,255,0.4)] hover:text-[#00d4ff] transition-colors text-lg"
-              title="GitHub"
+              className={`text-xs font-bold px-4 py-2 rounded-full border ${isLight ? "border-[#1C1A18]/20 text-[#1C1A18] hover:bg-black/10" : "border-white/30 text-white hover:bg-white/10"} transition-colors`}
             >
-              ⌥
+              GitHub ↗
             </a>
           )}
           {project.projectUrl && (
@@ -411,21 +478,13 @@ function ProjectCard({ project, isAr }: { project: Project; isAr: boolean }) {
               target="_blank"
               rel="noopener noreferrer"
               data-testid={`project-link-${project.id}`}
-              className="text-[rgba(255,255,255,0.4)] hover:text-[#00d4ff] transition-colors text-lg"
-              title="Live Demo"
+              className={`text-xs font-bold px-4 py-2 rounded-full ${isLight ? "bg-[#1C1A18] text-white" : "bg-white text-[#1C1A18]"} transition-colors`}
             >
-              ↗
+              {viewLabel} ↗
             </a>
           )}
         </div>
-      </div>
-
-      <p className="text-[rgba(255,255,255,0.5)] text-sm leading-relaxed flex-1">{description}</p>
-
-      <div className="flex flex-wrap gap-2">
-        {(project.techStack || []).map((tech) => (
-          <span key={tech} className="tech-tag">{tech}</span>
-        ))}
+        <span className={`text-2xl opacity-20 group-hover:opacity-40 transition-opacity ${isLight ? "" : ""}`}>⬡</span>
       </div>
     </div>
   );
