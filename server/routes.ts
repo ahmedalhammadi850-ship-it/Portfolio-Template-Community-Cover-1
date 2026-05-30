@@ -13,6 +13,44 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+async function fireN8nWebhook(contact: {
+  name: string;
+  email: string;
+  message: string;
+  id: number;
+  createdAt: Date | null;
+}) {
+  try {
+    const webhookUrl = await storage.getSetting("n8n_webhook_url");
+    if (!webhookUrl) return { fired: false, reason: "No webhook URL configured" };
+
+    const payload = {
+      event: "new_contact",
+      timestamp: new Date().toISOString(),
+      data: {
+        id: contact.id,
+        name: contact.name,
+        email: contact.email,
+        message: contact.message,
+        receivedAt: contact.createdAt,
+        portfolio: "Ahmed Al-Hammadi",
+      },
+    };
+
+    const res = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    return { fired: true, status: res.status, ok: res.ok };
+  } catch (err: any) {
+    console.error("[n8n webhook]", err?.message);
+    return { fired: false, reason: err?.message };
+  }
+}
+
 async function seedProjects() {
   const existing = await storage.getProjects();
   if (existing.length > 0) return;
@@ -79,46 +117,22 @@ export async function registerRoutes(
 ): Promise<Server> {
   await seedProjects();
 
+  // ── PROJECTS ──
   app.get("/api/projects", async (_req, res) => {
     try {
-      const result = await storage.getProjects();
-      res.json(result);
-    } catch (err) {
+      res.json(await storage.getProjects());
+    } catch {
       res.status(500).json({ message: "Failed to fetch projects" });
-    }
-  });
-
-  app.post("/api/contacts", async (req, res) => {
-    const parsed = insertContactSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
-    }
-    try {
-      const contact = await storage.insertContact(parsed.data);
-      res.status(201).json(contact);
-    } catch (err) {
-      res.status(500).json({ message: "Failed to save contact" });
-    }
-  });
-
-  app.get("/api/contacts", requireAdmin, async (_req, res) => {
-    try {
-      const result = await storage.getContacts();
-      res.json(result);
-    } catch (err) {
-      res.status(500).json({ message: "Failed to fetch contacts" });
     }
   });
 
   app.post("/api/projects", requireAdmin, async (req, res) => {
     const parsed = insertProjectSchema.safeParse(req.body);
-    if (!parsed.success) {
+    if (!parsed.success)
       return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
-    }
     try {
-      const project = await storage.insertProject(parsed.data);
-      res.status(201).json(project);
-    } catch (err) {
+      res.status(201).json(await storage.insertProject(parsed.data));
+    } catch {
       res.status(500).json({ message: "Failed to create project" });
     }
   });
@@ -129,9 +143,68 @@ export async function registerRoutes(
     try {
       await storage.deleteProject(id);
       res.status(204).send();
-    } catch (err) {
+    } catch {
       res.status(500).json({ message: "Failed to delete project" });
     }
+  });
+
+  // ── CONTACTS ──
+  app.post("/api/contacts", async (req, res) => {
+    const parsed = insertContactSchema.safeParse(req.body);
+    if (!parsed.success)
+      return res.status(400).json({ message: "Invalid data", errors: parsed.error.flatten() });
+    try {
+      const contact = await storage.insertContact(parsed.data);
+      // Fire n8n webhook asynchronously — don't block response
+      fireN8nWebhook(contact).catch(() => {});
+      res.status(201).json(contact);
+    } catch {
+      res.status(500).json({ message: "Failed to save contact" });
+    }
+  });
+
+  app.get("/api/contacts", requireAdmin, async (_req, res) => {
+    try {
+      res.json(await storage.getContacts());
+    } catch {
+      res.status(500).json({ message: "Failed to fetch contacts" });
+    }
+  });
+
+  // ── SETTINGS (n8n + other automation) ──
+  app.get("/api/settings", requireAdmin, async (_req, res) => {
+    try {
+      const all = await storage.getAllSettings();
+      const obj: Record<string, string> = {};
+      for (const s of all) obj[s.key] = s.value;
+      res.json(obj);
+    } catch {
+      res.status(500).json({ message: "Failed to fetch settings" });
+    }
+  });
+
+  app.post("/api/settings", requireAdmin, async (req, res) => {
+    const { key, value } = req.body;
+    if (typeof key !== "string" || typeof value !== "string")
+      return res.status(400).json({ message: "key and value required" });
+    try {
+      await storage.setSetting(key, value);
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ message: "Failed to save setting" });
+    }
+  });
+
+  // Test n8n webhook — sends a test payload
+  app.post("/api/settings/test-webhook", requireAdmin, async (_req, res) => {
+    const result = await fireN8nWebhook({
+      id: 0,
+      name: "Test User",
+      email: "test@example.com",
+      message: "This is a test ping from Ahmed's portfolio admin panel.",
+      createdAt: new Date(),
+    });
+    res.json(result);
   });
 
   return httpServer;
